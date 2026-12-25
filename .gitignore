@@ -1,0 +1,19 @@
+# Build outputs & distribution packages (uploaded via GitHub Releases instead of Git history)
+bin/
+obj/
+dist/
+
+# IDE & editor files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.sln.docstates
+*.DotSettings.user
+
+# Logs & OS junk
+*.log
+Thumbs.db
+.DS_Store
+Desktop.ini
