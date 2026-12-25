@@ -72,7 +72,7 @@ CupheadRemoteCoop/
     │   ├── SceneSync.cs          # 房主权威切图、统一 RNG 种子与双端加载就绪屏障
     │   └── MainMenuPatch.cs      # 主菜单「远程联机」原生入口注入与光标解锁
     └── UI/
-        └── CoopOverlayUI.cs      # 全键盘/手柄可导航复古风格联机面板与延迟角标
+        └── CoopOverlayUI.cs      # 原版主页风格 Unity uGUI 联机界面（复用游戏字体 + 键盘/手柄/鼠标支持）
 ```
 
 ---

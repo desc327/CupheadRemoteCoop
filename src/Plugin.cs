@@ -16,7 +16,7 @@ namespace CupheadRemoteCoop
     {
         public const string PluginGuid = "com.cuphead.remotecoopsync";
         public const string PluginName = "CupheadRemoteCoop";
-        public const string PluginVersion = "1.2.1";
+        public const string PluginVersion = "1.3.0";
 
         internal static ManualLogSource Log;
         internal static Plugin Instance;
@@ -85,9 +85,9 @@ namespace CupheadRemoteCoop
                 _ui.Toggle();
             }
 
-            if (_ui != null && CoopOverlayUI.IsVisible)
+            if (_ui != null)
             {
-                _ui.UpdateNavigation();
+                _ui.Update();
             }
 
             InputBridge.SampleFrame();
@@ -98,19 +98,12 @@ namespace CupheadRemoteCoop
             }
         }
 
-        private void OnGUI()
-        {
-            if (_ui != null)
-            {
-                _ui.Draw();
-            }
-        }
-
         private void OnDestroy()
         {
             _fixedCleanupRunning = false;
             try
             {
+                if (_ui != null) _ui.Dispose();
                 if (_session != null) _session.Dispose();
                 if (_harmony != null) _harmony.UnpatchSelf();
             }

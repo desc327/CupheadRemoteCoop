@@ -22,7 +22,14 @@ namespace CupheadRemoteCoop.Sync
         internal static readonly FieldInfo SelectionField = AccessTools.Field(typeof(SlotSelectScreen), "_mainMenuSelection");
         internal static readonly MethodInfo GetButtonDownMethod = AccessTools.Method(typeof(SlotSelectScreen), "GetButtonDown", new Type[] { typeof(CupheadButton) });
         internal static readonly FieldInfo TimeSinceStartField = AccessTools.Field(typeof(SlotSelectScreen), "timeSinceStart");
+        internal static readonly FieldInfo SelectedColorField = AccessTools.Field(typeof(SlotSelectScreen), "mainMenuSelectedColor");
+        internal static readonly FieldInfo UnselectedColorField = AccessTools.Field(typeof(SlotSelectScreen), "mainMenuUnselectedColor");
         internal static readonly Type MainMenuItemEnumType = typeof(SlotSelectScreen).GetNestedType("MainMenuItem", BindingFlags.Public | BindingFlags.NonPublic);
+
+        internal static Font CapturedMenuFont;
+        internal static Color CapturedSelectedColor = new Color(1f, 0.985f, 0.94f, 1f);
+        internal static Color CapturedUnselectedColor = new Color(0.62f, 0.57f, 0.50f, 1f);
+        internal static bool HasCapturedColors;
 
         internal static void InjectMainMenuItem(SlotSelectScreen screen)
         {
@@ -42,6 +49,23 @@ namespace CupheadRemoteCoop.Sync
 
                 Text template = items[0];
                 if (template == null || template.transform.parent == null) return;
+
+                // Capture Cuphead's real official menu font & highlight colors so our uGUI Co-op screen matches 1:1
+                if (template.font != null)
+                {
+                    CapturedMenuFont = template.font;
+                }
+                if (SelectedColorField != null && UnselectedColorField != null)
+                {
+                    try
+                    {
+                        CapturedSelectedColor = (Color)SelectedColorField.GetValue(screen);
+                        CapturedUnselectedColor = (Color)UnselectedColorField.GetValue(screen);
+                        HasCapturedColors = true;
+                    }
+                    catch { }
+                }
+                CoopOverlayUI.RefreshNativeFont();
 
                 GameObject cloneObj = UnityEngine.Object.Instantiate(template.gameObject, template.transform.parent);
                 cloneObj.name = "OnlineCoopMenuItem";
