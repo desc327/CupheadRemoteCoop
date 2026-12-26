@@ -16,7 +16,7 @@ namespace CupheadRemoteCoop
     {
         public const string PluginGuid = "com.cuphead.remotecoopsync";
         public const string PluginName = "CupheadRemoteCoop";
-        public const string PluginVersion = "1.3.1";
+        public const string PluginVersion = "1.3.2";
 
         internal static ManualLogSource Log;
         internal static Plugin Instance;

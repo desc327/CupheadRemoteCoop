@@ -2,6 +2,14 @@
 
 本项目遵循语义化版本规范，每次改动均同步至 GitHub 仓库与 Releases。
 
+## [v1.3.2] - 2026-12-26
+### 修复
+- **彻底修复 Steam 创建房间卡在「正在创建 Steam 房间...」与 `Steamworks is not initialized` 根因缺陷**：
+  - 此前 `SteamTransport.IsSteamAvailable()` 在启动首帧直接读取 `SteamManager.Initialized` 属性，触发其 getter 在首个引导场景自动创建一个未挂载 `DontDestroyOnLoad` 的孤立 `SteamManager`；切换至标题场景时该对象被 Unity 销毁并调用 `SteamAPI.Shutdown()`，同时 `s_EverInialized` 保持为 `true`，导致游戏原生 `OnlineInterfaceSteam.Init()` 抛出 `Tried to Initialize the SteamAPI twice in one session!`，使整局游戏的 Steam P2P、建房及成就/DLC 接口全部失效并持续刷出异常日志；
+  - 改为通过反射无副作用读取 `SteamManager.s_instance` 与 `m_bInitialized`，等待游戏自身在 `Cuphead.Current`（`DontDestroyOnLoad`）下正常创建 `SteamManager` 后再注册回调；
+  - 为 `CreateHostLobby`、`JoinLobby`、`Poll` 增加完整异常捕获与原生客户端存活校验，杜绝卡死与日志刷屏。
+- **精细化中英文排版字距**：微调 `LetterSpacing` 系数（主标题 `24` / 菜单行 `10` / 状态与提示 `8`），消除中文挤压的同时避免 `Steam` 等英文单词被过度拉宽。
+
 ## [v1.3.1] - 2026-12-26
 ### 修复
 - **修复原版中文字体重叠与行距错位**：

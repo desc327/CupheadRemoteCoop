@@ -34,7 +34,9 @@ namespace CupheadRemoteCoop.Net
         private const string ModTag = "CupheadRemoteCoop";
         private const string Base36Chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
-        private static readonly PropertyInfo SteamMgrInitProp;
+        private static readonly FieldInfo SteamMgrInstanceField;
+        private static readonly FieldInfo SteamMgrInitField;
+        private static readonly FieldInfo SteamMgrEverInitField;
         private static bool _fallbackSteamInitAttempted;
         private static bool _fallbackSteamInitialized;
 
@@ -43,7 +45,9 @@ namespace CupheadRemoteCoop.Net
             Type smType = AccessTools.TypeByName("SteamManager");
             if (smType != null)
             {
-                SteamMgrInitProp = smType.GetProperty("Initialized", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+                SteamMgrInstanceField = AccessTools.Field(smType, "s_instance");
+                SteamMgrInitField = AccessTools.Field(smType, "m_bInitialized");
+                SteamMgrEverInitField = AccessTools.Field(smType, "s_EverInialized");
             }
         }
 
@@ -93,28 +97,41 @@ namespace CupheadRemoteCoop.Net
         {
             try
             {
-                if (SteamMgrInitProp != null)
+                // CRITICAL: NEVER invoke SteamManager.Initialized or SteamManager.Instance property!
+                // Its getter auto-spawns an unparented SteamManager GameObject WITHOUT DontDestroyOnLoad;
+                // when Cuphead unloads the boot scene, SteamManager.OnDestroy() calls SteamAPI.Shutdown()
+                // while s_EverInialized stays true, permanently killing Steamworks for the entire session.
+                if (SteamMgrInstanceField != null && SteamMgrInitField != null)
                 {
-                    bool mgrInit = (bool)SteamMgrInitProp.GetValue(null, null);
-                    if (mgrInit) return true;
-                }
-
-                if (_fallbackSteamInitialized) return true;
-
-                // If Cuphead is already past light init, check direct SteamAPI
-                if (SteamAPI.IsSteamRunning())
-                {
-                    try
+                    UnityEngine.Object inst = SteamMgrInstanceField.GetValue(null) as UnityEngine.Object;
+                    if (inst != null)
                     {
-                        if (SteamUser.GetSteamID().IsValid()) return true;
-                    }
-                    catch
-                    {
-                        // SteamManager not spawned yet (e.g. still on very first splash screen)
-                        return false;
+                        bool bInit = (bool)SteamMgrInitField.GetValue(inst);
+                        if (bInit && IsNativeClientAlive())
+                        {
+                            return true;
+                        }
                     }
                 }
+
+                if (_fallbackSteamInitialized && IsNativeClientAlive())
+                {
+                    return true;
+                }
+
                 return false;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static bool IsNativeClientAlive()
+        {
+            try
+            {
+                return SteamUser.GetSteamID().IsValid();
             }
             catch
             {
@@ -129,6 +146,7 @@ namespace CupheadRemoteCoop.Net
 
             try
             {
+                // Wait until Cuphead.Current (DontDestroyOnLoad root) exists before initializing OnlineManager
                 if (Cuphead.Current != null && OnlineManager.Instance != null && OnlineManager.Instance.Interface == null)
                 {
                     OnlineManager.Instance.Init();
@@ -136,8 +154,14 @@ namespace CupheadRemoteCoop.Net
 
                 if (IsSteamAvailable()) return true;
 
-                // Try SteamAPI.Init() directly even if SteamAPI.IsSteamRunning() had a stale registry PID check
-                if (!_fallbackSteamInitAttempted)
+                // Only attempt fallback SteamAPI.Init() after Cuphead.Current exists and if SteamManager never initialized
+                bool everInit = false;
+                if (SteamMgrEverInitField != null)
+                {
+                    try { everInit = (bool)SteamMgrEverInitField.GetValue(null); } catch { }
+                }
+
+                if (Cuphead.Current != null && !everInit && !_fallbackSteamInitAttempted)
                 {
                     _fallbackSteamInitAttempted = true;
                     _fallbackSteamInitialized = SteamAPI.Init();
@@ -149,6 +173,12 @@ namespace CupheadRemoteCoop.Net
             catch (Exception ex)
             {
                 Plugin.Log.LogWarning("[SteamTransport] Steam 初始化检测异常: " + ex.Message);
+            }
+
+            if (Cuphead.Current == null)
+            {
+                failReason = "游戏仍在启动初始化中，请稍候进入主菜单后再创建 Steam 房间";
+                return false;
             }
 
             bool steamProcRunning = false;
@@ -202,29 +232,44 @@ namespace CupheadRemoteCoop.Net
         public bool CreateHostLobby(bool friendsOnly)
         {
             if (!EnsureCallbacks()) return false;
-            DisconnectInternal(false, null);
-
-            IsActive = true;
-            IsHost = true;
-            IsConnected = false;
-            StatusText = "正在创建 Steam 房间...";
-            _connectionDetail = "向 Steam 请求创建大厅";
-
-            ELobbyType lobbyType = friendsOnly ? ELobbyType.k_ELobbyTypeFriendsOnly : ELobbyType.k_ELobbyTypePublic;
-            SteamAPICall_t handle = SteamMatchmaking.CreateLobby(lobbyType, 2);
-            Plugin.Log.LogInfo("[SteamTransport] 调用 CreateLobby(" + lobbyType + ") -> handle=" + handle.m_SteamAPICall);
-
-            if (handle == SteamAPICall_t.Invalid)
+            if (!IsNativeClientAlive())
             {
-                StatusText = "Steam 创建房间请求被拒绝（Invalid handle）";
-                IsActive = false;
+                StatusText = "Steam 接口已断开，请重启游戏（并确保从 Steam 库内启动）";
+                Plugin.Log.LogWarning("[SteamTransport] CreateHostLobby 中止：Steamworks native client 未初始化");
                 return false;
             }
 
-            _pendingCreateCall = handle;
-            _pendingCallStartTime = Time.unscaledTime;
-            _crLobbyCreated.Set(handle);
-            return true;
+            DisconnectInternal(false, null);
+
+            ELobbyType lobbyType = friendsOnly ? ELobbyType.k_ELobbyTypeFriendsOnly : ELobbyType.k_ELobbyTypePublic;
+            try
+            {
+                SteamAPICall_t handle = SteamMatchmaking.CreateLobby(lobbyType, 2);
+                Plugin.Log.LogInfo("[SteamTransport] 调用 CreateLobby(" + lobbyType + ") -> handle=" + handle.m_SteamAPICall);
+
+                if (handle == SteamAPICall_t.Invalid)
+                {
+                    StatusText = "Steam 创建房间请求被拒绝（请确认 Steam 在线且网络正常）";
+                    return false;
+                }
+
+                IsActive = true;
+                IsHost = true;
+                IsConnected = false;
+                StatusText = "正在创建 Steam 房间...";
+                _connectionDetail = "向 Steam 请求创建大厅";
+                _pendingCreateCall = handle;
+                _pendingCallStartTime = Time.unscaledTime;
+                _crLobbyCreated.Set(handle);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                IsActive = false;
+                StatusText = "创建 Steam 房间异常：" + ex.Message;
+                Plugin.Log.LogError("[SteamTransport] CreateHostLobby 异常: " + ex);
+                return false;
+            }
         }
 
         public bool JoinByRoomCode(string roomCode)
@@ -242,6 +287,12 @@ namespace CupheadRemoteCoop.Net
         public bool JoinLobby(CSteamID lobbyId)
         {
             if (!EnsureCallbacks()) return false;
+            if (!IsNativeClientAlive())
+            {
+                StatusText = "Steam 接口已断开，请重启游戏后再试";
+                Plugin.Log.LogWarning("[SteamTransport] JoinLobby 中止：Steamworks native client 未初始化");
+                return false;
+            }
             if (!lobbyId.IsValid())
             {
                 StatusText = "无效的 Steam 房间 ID";
@@ -249,26 +300,35 @@ namespace CupheadRemoteCoop.Net
             }
 
             DisconnectInternal(false, null);
-            IsActive = true;
-            IsHost = false;
-            IsConnected = false;
-            StatusText = "正在加入 Steam 房间...";
-            _connectionDetail = "连接 Steam 大厅中";
 
-            SteamAPICall_t handle = SteamMatchmaking.JoinLobby(lobbyId);
-            Plugin.Log.LogInfo("[SteamTransport] 调用 JoinLobby(" + lobbyId + ") -> handle=" + handle.m_SteamAPICall);
-
-            if (handle == SteamAPICall_t.Invalid)
+            try
             {
-                StatusText = "加入 Steam 房间请求失败";
+                SteamAPICall_t handle = SteamMatchmaking.JoinLobby(lobbyId);
+                Plugin.Log.LogInfo("[SteamTransport] 调用 JoinLobby(" + lobbyId + ") -> handle=" + handle.m_SteamAPICall);
+
+                if (handle == SteamAPICall_t.Invalid)
+                {
+                    StatusText = "加入 Steam 房间请求失败";
+                    return false;
+                }
+
+                IsActive = true;
+                IsHost = false;
+                IsConnected = false;
+                StatusText = "正在加入 Steam 房间...";
+                _connectionDetail = "连接 Steam 大厅中";
+                _pendingJoinCall = handle;
+                _pendingCallStartTime = Time.unscaledTime;
+                _crLobbyEntered.Set(handle);
+                return true;
+            }
+            catch (Exception ex)
+            {
                 IsActive = false;
+                StatusText = "加入 Steam 房间异常：" + ex.Message;
+                Plugin.Log.LogError("[SteamTransport] JoinLobby 异常: " + ex);
                 return false;
             }
-
-            _pendingJoinCall = handle;
-            _pendingCallStartTime = Time.unscaledTime;
-            _crLobbyEntered.Set(handle);
-            return true;
         }
 
         public bool InviteFriendDirect(CSteamID friendId)
@@ -355,33 +415,49 @@ namespace CupheadRemoteCoop.Net
         public void Poll()
         {
             if (!_callbacksRegistered) return;
+            if (!IsNativeClientAlive())
+            {
+                if (IsActive)
+                {
+                    DisconnectInternal(true, "Steam 连接已中断，请重启游戏");
+                }
+                return;
+            }
 
             // Always ensure Steam callbacks pump (safe even if SteamManager also calls it)
             try { SteamAPI.RunCallbacks(); } catch { }
 
             if (!IsActive) return;
 
-            PollPendingApiCalls();
-            DrainChannel(ChannelReliable);
-            DrainChannel(ChannelUnreliable);
-
-            if (IsConnected && _peerId.IsValid() && Time.unscaledTime - _lastRelayCheckTime > 2.0f)
+            try
             {
-                _lastRelayCheckTime = Time.unscaledTime;
-                P2PSessionState_t state;
-                if (SteamNetworking.GetP2PSessionState(_peerId, out state))
+                PollPendingApiCalls();
+                DrainChannel(ChannelReliable);
+                DrainChannel(ChannelUnreliable);
+
+                if (IsConnected && _peerId.IsValid() && Time.unscaledTime - _lastRelayCheckTime > 2.0f)
                 {
-                    if (state.m_bConnectionActive != 0)
+                    _lastRelayCheckTime = Time.unscaledTime;
+                    P2PSessionState_t state;
+                    if (SteamNetworking.GetP2PSessionState(_peerId, out state))
                     {
-                        _connectionDetail = state.m_bUsingRelay != 0
-                            ? "Steam 中继 (SDR)"
-                            : "Steam P2P 直连";
-                    }
-                    else if (state.m_bConnecting != 0)
-                    {
-                        _connectionDetail = "Steam P2P 握手中";
+                        if (state.m_bConnectionActive != 0)
+                        {
+                            _connectionDetail = state.m_bUsingRelay != 0
+                                ? "Steam 中继 (SDR)"
+                                : "Steam P2P 直连";
+                        }
+                        else if (state.m_bConnecting != 0)
+                        {
+                            _connectionDetail = "Steam P2P 握手中";
+                        }
                     }
                 }
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log.LogError("[SteamTransport] Poll 异常: " + ex.Message);
+                DisconnectInternal(true, "Steam 通信异常：" + ex.Message);
             }
         }
 

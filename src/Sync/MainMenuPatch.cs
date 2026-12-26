@@ -54,6 +54,7 @@ namespace CupheadRemoteCoop.Sync
                 if (template.font != null)
                 {
                     CapturedMenuFont = template.font;
+                    Plugin.Log.LogInfo("[MainMenu] 已捕获主菜单字体: " + template.font.name + " (style=" + template.fontStyle + ", size=" + template.fontSize + ")");
                 }
                 if (SelectedColorField != null && UnselectedColorField != null)
                 {

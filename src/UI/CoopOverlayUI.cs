@@ -52,6 +52,9 @@ namespace CupheadRemoteCoop.UI
         private static CoopOverlayUI _activeInstance;
 
         private const int MaxVisibleRows = 7;
+        private const float TitleLetterSpacing = 24.0f;
+        private const float RowLetterSpacing = 10.0f;
+        private const float SmallLetterSpacing = 8.0f;
 
         private readonly CoopSession _session;
         private readonly List<MenuEntry> _entries = new List<MenuEntry>(16);
@@ -744,8 +747,8 @@ namespace CupheadRemoteCoop.UI
                     rv.RightDiamond.gameObject.SetActive(selected);
                     if (selected)
                     {
-                        float extraSpacingW = Mathf.Max(0, fullLabel.Length - 1) * (22f * 28f / 100f);
-                        float halfW = Mathf.Clamp((rv.LabelText.preferredWidth + extraSpacingW) * 0.5f + 32f, 95f, 480f);
+                        float extraSpacingW = Mathf.Max(0, fullLabel.Length - 1) * (RowLetterSpacing * 28f / 100f);
+                        float halfW = Mathf.Clamp((rv.LabelText.preferredWidth + extraSpacingW) * 0.5f + 30f, 95f, 480f);
                         rv.LeftDiamond.anchoredPosition = new Vector2(-halfW, 0f);
                         rv.RightDiamond.anchoredPosition = new Vector2(halfW, 0f);
                     }
@@ -830,8 +833,8 @@ namespace CupheadRemoteCoop.UI
             {
                 _badgeText.text = text;
                 _badgeText.color = textCol;
-                float extraBadgeW = Mathf.Max(0, text.Length - 1) * (18f * 15f / 100f);
-                float w = Mathf.Clamp(_badgeText.preferredWidth + extraBadgeW + 32f, 130f, 430f);
+                float extraBadgeW = Mathf.Max(0, text.Length - 1) * (SmallLetterSpacing * 15f / 100f);
+                float w = Mathf.Clamp(_badgeText.preferredWidth + extraBadgeW + 30f, 130f, 430f);
                 _badgeRect.sizeDelta = new Vector2(w, 30f);
 
                 if (Input.GetMouseButtonDown(0) && Cursor.visible && RectTransformUtility.RectangleContainsScreenPoint(_badgeRect, Input.mousePosition, null))
@@ -907,7 +910,7 @@ namespace CupheadRemoteCoop.UI
             _badgeBg = _badgeRoot.AddComponent<Image>();
             _badgeBg.color = new Color(0.08f, 0.06f, 0.05f, 0.72f);
 
-            _badgeText = CreateText(_badgeRoot.transform, "BadgeText", "", 15, FontStyle.Normal, TextAnchor.MiddleCenter, ColTitleCream, 18.0f);
+            _badgeText = CreateText(_badgeRoot.transform, "BadgeText", "", 15, FontStyle.Normal, TextAnchor.MiddleCenter, ColTitleCream, SmallLetterSpacing);
             StretchFull(_badgeText.rectTransform);
 
             // 2. Fullscreen Native Main Menu Style Panel Root
@@ -932,8 +935,8 @@ namespace CupheadRemoteCoop.UI
             _grainImage.uvRect = new Rect(0f, 0f, 4.5f, 2.6f);
             StretchFull(_grainImage.rectTransform);
 
-            // Header Title (LetterSpacing unit = spacing * fontSize / 100f; 28 @ 46px = ~12.9px clean spacing)
-            _titleText = CreateText(_panelRoot.transform, "TitleText", "远程联机", 46, FontStyle.Normal, TextAnchor.MiddleCenter, ColTitleCream, 28.0f);
+            // Header Title (LetterSpacing unit = spacing * fontSize / 100f; 24 @ 46px = ~11px clean poster spacing)
+            _titleText = CreateText(_panelRoot.transform, "TitleText", "远程联机", 46, FontStyle.Normal, TextAnchor.MiddleCenter, ColTitleCream, TitleLetterSpacing);
             _titleText.rectTransform.anchorMin = new Vector2(0.5f, 1f);
             _titleText.rectTransform.anchorMax = new Vector2(0.5f, 1f);
             _titleText.rectTransform.pivot = new Vector2(0.5f, 1f);
@@ -953,7 +956,7 @@ namespace CupheadRemoteCoop.UI
             ruleImg.rectTransform.sizeDelta = new Vector2(460f, 2f);
 
             // Status meta line right below rule
-            _metaText = CreateText(_panelRoot.transform, "MetaText", "", 18, FontStyle.Normal, TextAnchor.MiddleCenter, ColMetaTaupe, 18.0f);
+            _metaText = CreateText(_panelRoot.transform, "MetaText", "", 18, FontStyle.Normal, TextAnchor.MiddleCenter, ColMetaTaupe, SmallLetterSpacing);
             _metaText.rectTransform.anchorMin = new Vector2(0.5f, 1f);
             _metaText.rectTransform.anchorMax = new Vector2(0.5f, 1f);
             _metaText.rectTransform.pivot = new Vector2(0.5f, 0.5f);
@@ -981,7 +984,7 @@ namespace CupheadRemoteCoop.UI
                 rt.pivot = new Vector2(0.5f, 0.5f);
                 rt.sizeDelta = new Vector2(900f, 48f);
 
-                Text txt = CreateText(rowObj.transform, "Label", "", 28, FontStyle.Normal, TextAnchor.MiddleCenter, ColUnselected, 22.0f);
+                Text txt = CreateText(rowObj.transform, "Label", "", 28, FontStyle.Normal, TextAnchor.MiddleCenter, ColUnselected, RowLetterSpacing);
                 StretchFull(txt.rectTransform);
                 Shadow sh = AddDropShadow(txt.gameObject, new Vector2(0f, -2.5f));
 
@@ -1001,7 +1004,7 @@ namespace CupheadRemoteCoop.UI
             }
 
             // Scroll indicator
-            _scrollHintText = CreateText(_panelRoot.transform, "ScrollHint", "", 15, FontStyle.Normal, TextAnchor.MiddleCenter, ColMetaTaupe, 18.0f);
+            _scrollHintText = CreateText(_panelRoot.transform, "ScrollHint", "", 15, FontStyle.Normal, TextAnchor.MiddleCenter, ColMetaTaupe, SmallLetterSpacing);
             _scrollHintText.rectTransform.anchorMin = new Vector2(0.5f, 0f);
             _scrollHintText.rectTransform.anchorMax = new Vector2(0.5f, 0f);
             _scrollHintText.rectTransform.pivot = new Vector2(0.5f, 0.5f);
@@ -1009,7 +1012,7 @@ namespace CupheadRemoteCoop.UI
             _scrollHintText.rectTransform.sizeDelta = new Vector2(360f, 26f);
 
             // Live notice line
-            _noticeText = CreateText(_panelRoot.transform, "NoticeText", "", 17, FontStyle.Normal, TextAnchor.MiddleCenter, ColNotice, 18.0f);
+            _noticeText = CreateText(_panelRoot.transform, "NoticeText", "", 17, FontStyle.Normal, TextAnchor.MiddleCenter, ColNotice, SmallLetterSpacing);
             _noticeText.rectTransform.anchorMin = new Vector2(0.5f, 0f);
             _noticeText.rectTransform.anchorMax = new Vector2(0.5f, 0f);
             _noticeText.rectTransform.pivot = new Vector2(0.5f, 0.5f);
@@ -1018,7 +1021,7 @@ namespace CupheadRemoteCoop.UI
             AddDropShadow(_noticeText.gameObject, new Vector2(0f, -2f));
 
             // Bottom-left & Bottom-right Cuphead prompts
-            _promptLeftText = CreateText(_panelRoot.transform, "PromptLeft", "", 16, FontStyle.Normal, TextAnchor.MiddleLeft, ColPrompt, 18.0f);
+            _promptLeftText = CreateText(_panelRoot.transform, "PromptLeft", "", 16, FontStyle.Normal, TextAnchor.MiddleLeft, ColPrompt, SmallLetterSpacing);
             _promptLeftText.rectTransform.anchorMin = new Vector2(0f, 0f);
             _promptLeftText.rectTransform.anchorMax = new Vector2(0f, 0f);
             _promptLeftText.rectTransform.pivot = new Vector2(0f, 0f);
@@ -1026,7 +1029,7 @@ namespace CupheadRemoteCoop.UI
             _promptLeftText.rectTransform.sizeDelta = new Vector2(460f, 28f);
             AddDropShadow(_promptLeftText.gameObject, new Vector2(0f, -1.5f));
 
-            _promptRightText = CreateText(_panelRoot.transform, "PromptRight", "", 16, FontStyle.Normal, TextAnchor.MiddleRight, ColPrompt, 18.0f);
+            _promptRightText = CreateText(_panelRoot.transform, "PromptRight", "", 16, FontStyle.Normal, TextAnchor.MiddleRight, ColPrompt, SmallLetterSpacing);
             _promptRightText.rectTransform.anchorMin = new Vector2(1f, 0f);
             _promptRightText.rectTransform.anchorMax = new Vector2(1f, 0f);
             _promptRightText.rectTransform.pivot = new Vector2(1f, 0f);
