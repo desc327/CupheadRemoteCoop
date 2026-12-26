@@ -69,12 +69,14 @@ namespace CupheadRemoteCoop.Net
         private CSteamID _peerId = CSteamID.Nil;
         private readonly byte[] _recvBuf = new byte[65536];
         private float _lastRelayCheckTime;
+        private int _lastLoggedRelayState = -1; // -1=unknown, 0=direct, 1=relay
         private string _connectionDetail = "未连接";
 
         public TransportMode Mode { get { return TransportMode.SteamP2P; } }
         public bool IsActive { get; private set; }
         public bool IsHost { get; private set; }
         public bool IsConnected { get; private set; }
+        public bool IsUsingRelay { get { return _lastLoggedRelayState == 1; } }
         public string StatusText { get; private set; }
         public string ConnectionDetail { get { return _connectionDetail; } }
         public string RoomCode { get; private set; }
@@ -435,7 +437,7 @@ namespace CupheadRemoteCoop.Net
                 DrainChannel(ChannelReliable);
                 DrainChannel(ChannelUnreliable);
 
-                if (IsConnected && _peerId.IsValid() && Time.unscaledTime - _lastRelayCheckTime > 2.0f)
+                if (IsConnected && _peerId.IsValid() && Time.unscaledTime - _lastRelayCheckTime > 1.5f)
                 {
                     _lastRelayCheckTime = Time.unscaledTime;
                     P2PSessionState_t state;
@@ -443,9 +445,15 @@ namespace CupheadRemoteCoop.Net
                     {
                         if (state.m_bConnectionActive != 0)
                         {
-                            _connectionDetail = state.m_bUsingRelay != 0
-                                ? "Steam 中继 (SDR)"
+                            int relayState = state.m_bUsingRelay != 0 ? 1 : 0;
+                            _connectionDetail = relayState == 1
+                                ? "Steam 中继 (建议关闭代理或改用 UDP)"
                                 : "Steam P2P 直连";
+                            if (relayState != _lastLoggedRelayState)
+                            {
+                                _lastLoggedRelayState = relayState;
+                                Plugin.Log.LogInfo("[SteamTransport] P2P 通道状态: " + (relayState == 1 ? "海外中继 Relay（延迟较高）" : "点对点直连 Direct P2P") + " remotePort=" + state.m_nRemotePort);
+                            }
                         }
                         else if (state.m_bConnecting != 0)
                         {
@@ -618,6 +626,7 @@ namespace CupheadRemoteCoop.Net
 
             IsActive = false;
             IsConnected = false;
+            _lastLoggedRelayState = -1;
             RoomCode = string.Empty;
             PeerName = string.Empty;
             _connectionDetail = "未连接";

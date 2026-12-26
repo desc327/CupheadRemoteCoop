@@ -90,11 +90,15 @@ namespace CupheadRemoteCoop.Sync
 
             float now = Time.unscaledTime;
             float elapsed = now - _lastSendTime;
-            bool inputDirty = InputBridge.ConsumeLocalInputDirty();
+            bool hasEdgeDown = InputBridge.HasPendingSendEdgeDown;
+            bool hasDirty = InputBridge.HasLocalInputDirty;
 
-            // Send immediately when any button/direction changes (cuts 8-16ms input latency!), or at 60Hz baseline
-            if ((inputDirty && elapsed >= MinEventPushInterval) || elapsed >= HeartbeatInterval)
+            // 1. Button press edges (Jump/Parry/Dash/Super/Shoot): 0ms immediate push with ZERO throttle!
+            // 2. Other input changes (release/axis): push after MinEventPushInterval without losing dirty flag.
+            // 3. Baseline heartbeat: 60Hz steady state stream.
+            if (hasEdgeDown || (hasDirty && elapsed >= MinEventPushInterval) || elapsed >= HeartbeatInterval)
             {
+                InputBridge.ConsumeLocalInputDirty();
                 _lastSendTime = now;
                 SendLocalPlayerState();
             }
@@ -297,8 +301,9 @@ namespace CupheadRemoteCoop.Sync
                 }
             }
 
-            float lead = Mathf.Min(age + (CoopSession.Instance.RttMs * 0.00020f), 0.030f);
+            float lead = Mathf.Min(age + (CoopSession.Instance.RttMs * 0.00035f), 0.045f);
             Vector2 target2D = _remotePos + _remoteVel * lead;
+            bool isCrispAction = (_remoteFlags & (4 | 8)) != 0; // Dashing or Parrying
 
             LevelPlayerController lpc = apc as LevelPlayerController;
             PlanePlayerController ppc = apc as PlanePlayerController;
@@ -312,9 +317,9 @@ namespace CupheadRemoteCoop.Sync
                 {
                     lpc.transform.position = new Vector3(target2D.x, target2D.y, cur.z);
                 }
-                else if (dist > 4f)
+                else if (dist > 3f)
                 {
-                    float pull = (dist > 60f) ? 30f : 20f;
+                    float pull = isCrispAction ? 36f : ((dist > 60f) ? 30f : 22f);
                     float t = 1f - Mathf.Exp(-pull * dt);
                     lpc.transform.position = new Vector3(
                         Mathf.Lerp(cur.x, target2D.x, t),

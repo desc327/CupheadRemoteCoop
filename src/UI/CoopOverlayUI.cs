@@ -825,7 +825,18 @@ namespace CupheadRemoteCoop.UI
                 {
                     show = true;
                     string role = _session.IsHost ? "1P 房主" : "2P 客机";
-                    string modeTag = _session.ActiveTransport != null && _session.ActiveTransport.Mode == TransportMode.DirectUdp ? "UDP" : "Steam";
+                    string modeTag = "Steam";
+                    if (_session.ActiveTransport != null)
+                    {
+                        if (_session.ActiveTransport.Mode == TransportMode.DirectUdp)
+                        {
+                            modeTag = "UDP";
+                        }
+                        else if (_session.ActiveTransport == _session.Steam)
+                        {
+                            modeTag = _session.Steam.IsUsingRelay ? "Steam中继" : "Steam直连";
+                        }
+                    }
                     int rtt = Mathf.RoundToInt(_session.RttMs);
                     text = string.Format("●  {0} · {1} {2}ms · {3}", role, modeTag, rtt, Plugin.TogglePanelKey.Value);
                     textCol = rtt < 50

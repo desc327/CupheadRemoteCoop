@@ -23,8 +23,8 @@ namespace CupheadRemoteCoop.Net
         private const byte FrameReliableChunk = 0x23;
 
         private const int MaxChunkPayload = 900;
-        private const float RetransmitInterval = 0.040f;
-        private const int MaxRetries = 60;
+        private const float RetransmitInterval = 0.025f;
+        private const int MaxRetries = 80;
         private const float HandshakeRetryInterval = 0.20f;
         private const float PeerTimeoutSeconds = 9.0f;
 
@@ -310,6 +310,7 @@ namespace CupheadRemoteCoop.Net
             _running = true;
             _recvThread = new Thread(ReceiveLoop);
             _recvThread.IsBackground = true;
+            _recvThread.Priority = System.Threading.ThreadPriority.AboveNormal;
             _recvThread.Name = "CupheadRemoteCoop-UDP";
             _recvThread.Start();
         }

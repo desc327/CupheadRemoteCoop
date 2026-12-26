@@ -390,6 +390,9 @@ namespace CupheadRemoteCoop.Sync
             return nav;
         }
 
+        public static bool HasLocalInputDirty { get { return _localInputDirty; } }
+        public static bool HasPendingSendEdgeDown { get { return _pendingSendEdgeDown != 0; } }
+
         public static bool ConsumeLocalInputDirty()
         {
             bool d = _localInputDirty;

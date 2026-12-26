@@ -16,7 +16,7 @@ namespace CupheadRemoteCoop
     {
         public const string PluginGuid = "com.cuphead.remotecoopsync";
         public const string PluginName = "CupheadRemoteCoop";
-        public const string PluginVersion = "1.3.3";
+        public const string PluginVersion = "1.4.0";
 
         internal static ManualLogSource Log;
         internal static Plugin Instance;
@@ -85,16 +85,24 @@ namespace CupheadRemoteCoop
                 _ui.Toggle();
             }
 
+            // 1. Poll network FIRST so incoming peer packets commit into InputBridge on this exact frame (-16.7ms!)
+            if (_session != null)
+            {
+                _session.PollNetwork();
+            }
+
             if (_ui != null)
             {
                 _ui.Update();
             }
 
+            // 2. Sample local inputs & commit freshly received remote inputs
             InputBridge.SampleFrame();
 
+            // 3. Push fresh local inputs/state immediately on the same frame
             if (_session != null)
             {
-                _session.Update();
+                _session.TickSync();
             }
         }
 

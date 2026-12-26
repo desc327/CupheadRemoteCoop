@@ -16,7 +16,7 @@ namespace CupheadRemoteCoop.Sync
     public static class CombatSync
     {
         private const float BossSyncInterval = 0.05f;     // 20Hz authoritative Boss HP, phase & pattern cursor
-        private const float GhostSyncInterval = 1f / 30f; // 30Hz dead ghost position
+        private const float GhostSyncInterval = 1f / 60f; // 60Hz dead ghost position for crisp parry-revive alignment
 
         private static readonly PacketWriter Writer = new PacketWriter(128);
 
@@ -369,7 +369,9 @@ namespace CupheadRemoteCoop.Sync
             if (ActiveGhosts.TryGetValue(pid, out ghost) && ghost != null)
             {
                 Vector3 cur = ghost.transform.position;
-                ghost.transform.position = Vector3.Lerp(cur, new Vector3(x, y, cur.z), 0.55f);
+                Vector3 target = new Vector3(x, y, cur.z);
+                float dist = Vector2.Distance(new Vector2(cur.x, cur.y), new Vector2(x, y));
+                ghost.transform.position = dist > 60f ? target : Vector3.Lerp(cur, target, 0.78f);
             }
         }
 
@@ -602,24 +604,31 @@ namespace CupheadRemoteCoop.Sync
         }
     }
 
-    [HarmonyPatch(typeof(PauseManager), "Pause")]
-    internal static class Patch_PauseManager_Pause
+    /// <summary>
+    /// ONLY sync real Pause Menu open/close (AbstractPauseGUI.PauseGameplay / UnpauseGameplay),
+    /// NEVER hook PauseManager.Pause/Unpause globally!
+    /// Cuphead's Parry hitstop (AbstractParryEffect.hit_cr) and Supers call PauseManager.Pause/Unpause
+    /// internally for 0.185s; broadcasting PauseSync on those caused double hitstop freezes and
+    /// severe parry lag whenever either or both players parried.
+    /// </summary>
+    [HarmonyPatch(typeof(AbstractPauseGUI), "PauseGameplay")]
+    internal static class Patch_AbstractPauseGUI_PauseGameplay
     {
-        private static void Postfix()
+        private static void Postfix(AbstractPauseGUI __instance)
         {
-            if (CoopSession.IsHostOnline && !CombatSync.IsApplyingRemotePause && Level.Current != null)
+            if (CoopSession.IsHostOnline && !CombatSync.IsApplyingRemotePause && Level.Current != null && !(__instance is AbstractEquipUI))
             {
                 CombatSync.BroadcastPause(true);
             }
         }
     }
 
-    [HarmonyPatch(typeof(PauseManager), "Unpause")]
-    internal static class Patch_PauseManager_Unpause
+    [HarmonyPatch(typeof(AbstractPauseGUI), "UnpauseGameplay")]
+    internal static class Patch_AbstractPauseGUI_UnpauseGameplay
     {
-        private static void Postfix()
+        private static void Postfix(AbstractPauseGUI __instance)
         {
-            if (CoopSession.IsHostOnline && !CombatSync.IsApplyingRemotePause && Level.Current != null)
+            if (CoopSession.IsHostOnline && !CombatSync.IsApplyingRemotePause && Level.Current != null && !(__instance is AbstractEquipUI))
             {
                 CombatSync.BroadcastPause(false);
             }

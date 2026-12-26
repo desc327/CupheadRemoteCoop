@@ -274,7 +274,11 @@ namespace CupheadRemoteCoop.Session
             _sentCounter++;
         }
 
-        public void Update()
+        /// <summary>
+        /// Phase 1 (runs BEFORE InputBridge.SampleFrame): immediately drains incoming network packets
+        /// so newly arrived peer inputs are applied on the EXACT same frame (-16.7ms receive latency).
+        /// </summary>
+        public void PollNetwork()
         {
             InitializeSteamPassive();
 
@@ -287,7 +291,14 @@ namespace CupheadRemoteCoop.Session
             {
                 ActiveTransport.Poll();
             }
+        }
 
+        /// <summary>
+        /// Phase 2 (runs AFTER InputBridge.SampleFrame): sends fresh local input/position immediately
+        /// and ticks sync modules.
+        /// </summary>
+        public void TickSync()
+        {
             float now = Time.unscaledTime;
             if (now - _statWindowStart >= 1.0f)
             {
@@ -324,6 +335,12 @@ namespace CupheadRemoteCoop.Session
             {
                 ApplyBattleFrameLock(false);
             }
+        }
+
+        public void Update()
+        {
+            PollNetwork();
+            TickSync();
         }
 
         private void SendHello(PacketType packetType)
