@@ -41,6 +41,8 @@ namespace CupheadRemoteCoop.UI
             public GameObject Root;
             public RectTransform Rect;
             public Text LabelText;
+            public RectTransform LeftDiamond;
+            public RectTransform RightDiamond;
             public Shadow DropShadow;
             public float CurrentScale;
         }
@@ -690,16 +692,15 @@ namespace CupheadRemoteCoop.UI
             }
             _metaText.color = isErr ? ColMetaError : ColMetaTaupe;
 
-            // Frameless pure-typography rows (dynamically centered vertically)
+            // Frameless pure-typography rows (uniform spacing, zero inline rich-text baseline shift)
             int visibleCount = Math.Min(MaxVisibleRows, _entries.Count - _scrollOffset);
-            float rowSpacing = 48f;
+            float rowSpacing = 56f;
             float totalHeight = (visibleCount - 1) * rowSpacing;
-            float topY = 18f + totalHeight * 0.5f;
+            float topY = 10f + totalHeight * 0.5f;
             float lerpStep = 1f - Mathf.Exp(-18f * Time.unscaledDeltaTime);
 
             Color selColor = MainMenuIntegration.HasCapturedColors ? MainMenuIntegration.CapturedSelectedColor : ColSelected;
             Color unselColor = MainMenuIntegration.HasCapturedColors ? MainMenuIntegration.CapturedUnselectedColor : ColUnselected;
-            // Ensure high legibility even if native unselected color is very dark
             if (unselColor.r < 0.35f && unselColor.g < 0.35f && unselColor.b < 0.35f)
             {
                 unselColor = ColUnselected;
@@ -721,22 +722,36 @@ namespace CupheadRemoteCoop.UI
 
                 rv.Rect.anchoredPosition = new Vector2(0f, topY - slot * rowSpacing);
 
-                string valSuffix = string.IsNullOrEmpty(entry.ValueText)
-                    ? string.Empty
-                    : ("  <size=20><color=#DFC487>[" + entry.ValueText + "]</color></size>");
+                string fullLabel = string.IsNullOrEmpty(entry.ValueText)
+                    ? entry.Label
+                    : (entry.Label + "  ·  " + entry.ValueText);
 
+                rv.LabelText.text = fullLabel;
                 if (selected)
                 {
-                    rv.LabelText.text = "<color=#E8BE56>◆</color>  " + entry.Label + valSuffix + "  <color=#E8BE56>◆</color>";
                     rv.LabelText.color = entry.IsDanger ? ColDangerSelected : selColor;
                 }
                 else
                 {
-                    rv.LabelText.text = entry.Label + (string.IsNullOrEmpty(entry.ValueText) ? string.Empty : ("  <size=19>[" + entry.ValueText + "]</size>"));
                     rv.LabelText.color = entry.IsDanger ? ColDangerUnselected : unselColor;
                 }
 
-                float targetScale = selected ? 1.07f : 1.0f;
+                // Position crisp geometric golden diamonds symmetrically around the selected row
+                // Account for LetterSpacing.ModifyVertices: letterOffset = spacing * fontSize / 100f
+                if (rv.LeftDiamond != null && rv.RightDiamond != null)
+                {
+                    rv.LeftDiamond.gameObject.SetActive(selected);
+                    rv.RightDiamond.gameObject.SetActive(selected);
+                    if (selected)
+                    {
+                        float extraSpacingW = Mathf.Max(0, fullLabel.Length - 1) * (22f * 28f / 100f);
+                        float halfW = Mathf.Clamp((rv.LabelText.preferredWidth + extraSpacingW) * 0.5f + 32f, 95f, 480f);
+                        rv.LeftDiamond.anchoredPosition = new Vector2(-halfW, 0f);
+                        rv.RightDiamond.anchoredPosition = new Vector2(halfW, 0f);
+                    }
+                }
+
+                float targetScale = selected ? 1.06f : 1.0f;
                 rv.CurrentScale = Mathf.Lerp(rv.CurrentScale, targetScale, lerpStep);
                 rv.Rect.localScale = new Vector3(rv.CurrentScale, rv.CurrentScale, 1f);
             }
@@ -815,7 +830,8 @@ namespace CupheadRemoteCoop.UI
             {
                 _badgeText.text = text;
                 _badgeText.color = textCol;
-                float w = Mathf.Clamp(_badgeText.preferredWidth + 28f, 120f, 340f);
+                float extraBadgeW = Mathf.Max(0, text.Length - 1) * (18f * 15f / 100f);
+                float w = Mathf.Clamp(_badgeText.preferredWidth + extraBadgeW + 32f, 130f, 430f);
                 _badgeRect.sizeDelta = new Vector2(w, 30f);
 
                 if (Input.GetMouseButtonDown(0) && Cursor.visible && RectTransformUtility.RectangleContainsScreenPoint(_badgeRect, Input.mousePosition, null))
@@ -829,13 +845,13 @@ namespace CupheadRemoteCoop.UI
         {
             switch (_page)
             {
-                case MenuPage.Room: return "联 机 房 间";
-                case MenuPage.SteamJoinFriends: return "加 入 好 友";
-                case MenuPage.SteamInviteFriends: return "邀 请 好 友";
-                case MenuPage.SteamCodeJoin: return "房 间 码 加 入";
-                case MenuPage.UdpJoin: return "UDP 极 速 直 连";
-                case MenuPage.Settings: return "联 机 设 置";
-                default: return "远 程 联 机";
+                case MenuPage.Room: return "联机房间";
+                case MenuPage.SteamJoinFriends: return "加入好友";
+                case MenuPage.SteamInviteFriends: return "邀请好友";
+                case MenuPage.SteamCodeJoin: return "房间码加入";
+                case MenuPage.UdpJoin: return "UDP 极速直连";
+                case MenuPage.Settings: return "联机设置";
+                default: return "远程联机";
             }
         }
 
@@ -891,7 +907,7 @@ namespace CupheadRemoteCoop.UI
             _badgeBg = _badgeRoot.AddComponent<Image>();
             _badgeBg.color = new Color(0.08f, 0.06f, 0.05f, 0.72f);
 
-            _badgeText = CreateText(_badgeRoot.transform, "BadgeText", "", 15, FontStyle.Bold, TextAnchor.MiddleCenter, ColTitleCream);
+            _badgeText = CreateText(_badgeRoot.transform, "BadgeText", "", 15, FontStyle.Normal, TextAnchor.MiddleCenter, ColTitleCream, 18.0f);
             StretchFull(_badgeText.rectTransform);
 
             // 2. Fullscreen Native Main Menu Style Panel Root
@@ -900,7 +916,7 @@ namespace CupheadRemoteCoop.UI
             RectTransform panelRt = _panelRoot.AddComponent<RectTransform>();
             StretchFull(panelRt);
 
-            // Sepia radial vignette backdrop (mirrors Cuphead Main Menu dark warm film canvas)
+            // Sepia radial vignette backdrop (high opacity so underlying SlotSelectScreen text never bleeds through)
             GameObject bgObj = new GameObject("SepiaVignetteBackdrop");
             bgObj.transform.SetParent(_panelRoot.transform, false);
             _backdropImage = bgObj.AddComponent<RawImage>();
@@ -916,12 +932,12 @@ namespace CupheadRemoteCoop.UI
             _grainImage.uvRect = new Rect(0f, 0f, 4.5f, 2.6f);
             StretchFull(_grainImage.rectTransform);
 
-            // Header Title
-            _titleText = CreateText(_panelRoot.transform, "TitleText", "远 程 联 机", 48, FontStyle.Bold, TextAnchor.MiddleCenter, ColTitleCream);
+            // Header Title (LetterSpacing unit = spacing * fontSize / 100f; 28 @ 46px = ~12.9px clean spacing)
+            _titleText = CreateText(_panelRoot.transform, "TitleText", "远程联机", 46, FontStyle.Normal, TextAnchor.MiddleCenter, ColTitleCream, 28.0f);
             _titleText.rectTransform.anchorMin = new Vector2(0.5f, 1f);
             _titleText.rectTransform.anchorMax = new Vector2(0.5f, 1f);
             _titleText.rectTransform.pivot = new Vector2(0.5f, 1f);
-            _titleText.rectTransform.anchoredPosition = new Vector2(0f, -62f);
+            _titleText.rectTransform.anchoredPosition = new Vector2(0f, -58f);
             _titleText.rectTransform.sizeDelta = new Vector2(760f, 64f);
             AddDropShadow(_titleText.gameObject, new Vector2(0f, -3f));
 
@@ -933,16 +949,16 @@ namespace CupheadRemoteCoop.UI
             ruleImg.rectTransform.anchorMin = new Vector2(0.5f, 1f);
             ruleImg.rectTransform.anchorMax = new Vector2(0.5f, 1f);
             ruleImg.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-            ruleImg.rectTransform.anchoredPosition = new Vector2(0f, -134f);
-            ruleImg.rectTransform.sizeDelta = new Vector2(420f, 2f);
+            ruleImg.rectTransform.anchoredPosition = new Vector2(0f, -132f);
+            ruleImg.rectTransform.sizeDelta = new Vector2(460f, 2f);
 
             // Status meta line right below rule
-            _metaText = CreateText(_panelRoot.transform, "MetaText", "", 18, FontStyle.Bold, TextAnchor.MiddleCenter, ColMetaTaupe);
+            _metaText = CreateText(_panelRoot.transform, "MetaText", "", 18, FontStyle.Normal, TextAnchor.MiddleCenter, ColMetaTaupe, 18.0f);
             _metaText.rectTransform.anchorMin = new Vector2(0.5f, 1f);
             _metaText.rectTransform.anchorMax = new Vector2(0.5f, 1f);
             _metaText.rectTransform.pivot = new Vector2(0.5f, 0.5f);
             _metaText.rectTransform.anchoredPosition = new Vector2(0f, -162f);
-            _metaText.rectTransform.sizeDelta = new Vector2(960f, 34f);
+            _metaText.rectTransform.sizeDelta = new Vector2(1060f, 34f);
             AddDropShadow(_metaText.gameObject, new Vector2(0f, -2f));
 
             // Center frameless typography menu rows
@@ -952,8 +968,8 @@ namespace CupheadRemoteCoop.UI
             listRt.anchorMin = new Vector2(0.5f, 0.5f);
             listRt.anchorMax = new Vector2(0.5f, 0.5f);
             listRt.pivot = new Vector2(0.5f, 0.5f);
-            listRt.anchoredPosition = new Vector2(0f, -34f);
-            listRt.sizeDelta = new Vector2(880f, 360f);
+            listRt.anchoredPosition = new Vector2(0f, -32f);
+            listRt.sizeDelta = new Vector2(960f, 410f);
 
             for (int i = 0; i < MaxVisibleRows; i++)
             {
@@ -963,49 +979,46 @@ namespace CupheadRemoteCoop.UI
                 rt.anchorMin = new Vector2(0.5f, 0.5f);
                 rt.anchorMax = new Vector2(0.5f, 0.5f);
                 rt.pivot = new Vector2(0.5f, 0.5f);
-                rt.sizeDelta = new Vector2(820f, 44f);
+                rt.sizeDelta = new Vector2(900f, 48f);
 
-                Text txt = rowObj.AddComponent<Text>();
-                txt.font = _activeFont;
-                txt.fontSize = 30;
-                txt.fontStyle = FontStyle.Bold;
-                txt.alignment = TextAnchor.MiddleCenter;
-                txt.supportRichText = true;
-                txt.horizontalOverflow = HorizontalWrapMode.Overflow;
-                txt.verticalOverflow = VerticalWrapMode.Overflow;
-                txt.color = ColUnselected;
+                Text txt = CreateText(rowObj.transform, "Label", "", 28, FontStyle.Normal, TextAnchor.MiddleCenter, ColUnselected, 22.0f);
+                StretchFull(txt.rectTransform);
+                Shadow sh = AddDropShadow(txt.gameObject, new Vector2(0f, -2.5f));
 
-                Shadow sh = AddDropShadow(rowObj, new Vector2(0f, -2.5f));
+                RectTransform leftD = CreateDiamondMarker(rowObj.transform, "LeftDiamond");
+                RectTransform rightD = CreateDiamondMarker(rowObj.transform, "RightDiamond");
 
                 _rowVisuals[i] = new RowVisual
                 {
                     Root = rowObj,
                     Rect = rt,
                     LabelText = txt,
+                    LeftDiamond = leftD,
+                    RightDiamond = rightD,
                     DropShadow = sh,
                     CurrentScale = 1f
                 };
             }
 
             // Scroll indicator
-            _scrollHintText = CreateText(_panelRoot.transform, "ScrollHint", "", 15, FontStyle.Normal, TextAnchor.MiddleCenter, ColMetaTaupe);
+            _scrollHintText = CreateText(_panelRoot.transform, "ScrollHint", "", 15, FontStyle.Normal, TextAnchor.MiddleCenter, ColMetaTaupe, 18.0f);
             _scrollHintText.rectTransform.anchorMin = new Vector2(0.5f, 0f);
             _scrollHintText.rectTransform.anchorMax = new Vector2(0.5f, 0f);
             _scrollHintText.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-            _scrollHintText.rectTransform.anchoredPosition = new Vector2(0f, 96f);
+            _scrollHintText.rectTransform.anchoredPosition = new Vector2(0f, 94f);
             _scrollHintText.rectTransform.sizeDelta = new Vector2(360f, 26f);
 
             // Live notice line
-            _noticeText = CreateText(_panelRoot.transform, "NoticeText", "", 17, FontStyle.Bold, TextAnchor.MiddleCenter, ColNotice);
+            _noticeText = CreateText(_panelRoot.transform, "NoticeText", "", 17, FontStyle.Normal, TextAnchor.MiddleCenter, ColNotice, 18.0f);
             _noticeText.rectTransform.anchorMin = new Vector2(0.5f, 0f);
             _noticeText.rectTransform.anchorMax = new Vector2(0.5f, 0f);
             _noticeText.rectTransform.pivot = new Vector2(0.5f, 0.5f);
-            _noticeText.rectTransform.anchoredPosition = new Vector2(0f, 66f);
-            _noticeText.rectTransform.sizeDelta = new Vector2(980f, 30f);
+            _noticeText.rectTransform.anchoredPosition = new Vector2(0f, 64f);
+            _noticeText.rectTransform.sizeDelta = new Vector2(1040f, 30f);
             AddDropShadow(_noticeText.gameObject, new Vector2(0f, -2f));
 
             // Bottom-left & Bottom-right Cuphead prompts
-            _promptLeftText = CreateText(_panelRoot.transform, "PromptLeft", "", 16, FontStyle.Bold, TextAnchor.MiddleLeft, ColPrompt);
+            _promptLeftText = CreateText(_panelRoot.transform, "PromptLeft", "", 16, FontStyle.Normal, TextAnchor.MiddleLeft, ColPrompt, 18.0f);
             _promptLeftText.rectTransform.anchorMin = new Vector2(0f, 0f);
             _promptLeftText.rectTransform.anchorMax = new Vector2(0f, 0f);
             _promptLeftText.rectTransform.pivot = new Vector2(0f, 0f);
@@ -1013,12 +1026,12 @@ namespace CupheadRemoteCoop.UI
             _promptLeftText.rectTransform.sizeDelta = new Vector2(460f, 28f);
             AddDropShadow(_promptLeftText.gameObject, new Vector2(0f, -1.5f));
 
-            _promptRightText = CreateText(_panelRoot.transform, "PromptRight", "", 16, FontStyle.Bold, TextAnchor.MiddleRight, ColPrompt);
+            _promptRightText = CreateText(_panelRoot.transform, "PromptRight", "", 16, FontStyle.Normal, TextAnchor.MiddleRight, ColPrompt, 18.0f);
             _promptRightText.rectTransform.anchorMin = new Vector2(1f, 0f);
             _promptRightText.rectTransform.anchorMax = new Vector2(1f, 0f);
             _promptRightText.rectTransform.pivot = new Vector2(1f, 0f);
             _promptRightText.rectTransform.anchoredPosition = new Vector2(-32f, 22f);
-            _promptRightText.rectTransform.sizeDelta = new Vector2(620f, 28f);
+            _promptRightText.rectTransform.sizeDelta = new Vector2(680f, 28f);
             AddDropShadow(_promptRightText.gameObject, new Vector2(0f, -1.5f));
 
             _panelRoot.SetActive(false);
@@ -1062,7 +1075,7 @@ namespace CupheadRemoteCoop.UI
             }
         }
 
-        private Text CreateText(Transform parent, string name, string content, int fontSize, FontStyle style, TextAnchor align, Color color)
+        private Text CreateText(Transform parent, string name, string content, int fontSize, FontStyle style, TextAnchor align, Color color, float letterSpacing)
         {
             GameObject go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -1073,10 +1086,34 @@ namespace CupheadRemoteCoop.UI
             t.fontStyle = style;
             t.alignment = align;
             t.color = color;
-            t.supportRichText = true;
+            t.supportRichText = false;
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
             t.verticalOverflow = VerticalWrapMode.Overflow;
+
+            if (letterSpacing > 0.01f)
+            {
+                LetterSpacing ls = go.AddComponent<LetterSpacing>();
+                ls.spacing = letterSpacing;
+            }
             return t;
+        }
+
+        private static RectTransform CreateDiamondMarker(Transform parent, string name)
+        {
+            GameObject go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            RectTransform rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(11f, 11f);
+            rt.localRotation = Quaternion.Euler(0f, 0f, 45f);
+
+            Image img = go.AddComponent<Image>();
+            img.color = new Color(0.91f, 0.745f, 0.337f, 1f);
+            AddDropShadow(go, new Vector2(0f, -2f));
+            go.SetActive(false);
+            return rt;
         }
 
         private static Shadow AddDropShadow(GameObject go, Vector2 dist)
@@ -1106,8 +1143,8 @@ namespace CupheadRemoteCoop.UI
             Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
             tex.wrapMode = TextureWrapMode.Clamp;
 
-            Color centerCol = new Color(0.165f, 0.125f, 0.100f, 0.90f);
-            Color edgeCol = new Color(0.045f, 0.033f, 0.028f, 0.96f);
+            Color centerCol = new Color(0.145f, 0.110f, 0.088f, 0.96f);
+            Color edgeCol = new Color(0.040f, 0.030f, 0.025f, 0.985f);
 
             for (int y = 0; y < h; y++)
             {

@@ -115,7 +115,7 @@ Read-Host (U "$bExit")
 $installBat = "@echo off`r`nchcp 65001 >nul`r`npowershell -NoProfile -ExecutionPolicy Bypass -File `"%~dp0install.ps1`"`r`n"
 
 $readmeTxt = @"
-茶杯头低延迟远程联机 Mod（CupheadRemoteCoop v1.3.0）
+茶杯头低延迟远程联机 Mod（CupheadRemoteCoop v1.3.1）
 ======================================================
 
 【一、安装方法（发给好友即可一键安装）】
