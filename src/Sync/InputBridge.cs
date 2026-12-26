@@ -253,6 +253,18 @@ namespace CupheadRemoteCoop.Sync
         }
 
         /// <summary>
+        /// Marks Confirm/Cancel as held when opening or switching menu overlays so the key press
+        /// that opened the Co-op panel from Cuphead's Main Menu never bleeds through and auto-clicks item 0.
+        /// </summary>
+        public static void AbsorbMenuOpenInput()
+        {
+            _prevConfirmHeld = true;
+            _prevCancelHeld = true;
+            _navRepeatTimerY = 0.34f;
+            _navRepeatTimerX = 0.34f;
+        }
+
+        /// <summary>
         /// Reads raw physical Keyboard + Gamepad navigation for our F8 / Main Menu Co-op overlay.
         /// Works even when game input is suppressed and when text typing is NOT active.
         /// </summary>

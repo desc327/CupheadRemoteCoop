@@ -159,8 +159,8 @@ namespace CupheadRemoteCoop.Sync
     {
         private static bool Prefix()
         {
-            // Pause underlying main menu / slot select input while Co-op overlay is open
-            return !CoopOverlayUI.IsVisible;
+            // Pause underlying main menu / slot select input while Co-op overlay is open or just closed
+            return !CoopOverlayUI.IsVisible && Time.frameCount > CoopOverlayUI.SuppressGameMenuUntilFrame;
         }
     }
 

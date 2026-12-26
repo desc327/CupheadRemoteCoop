@@ -49,6 +49,7 @@ namespace CupheadRemoteCoop.UI
 
         public static bool IsVisible { get; private set; }
         public static bool CaptureKeyboardFocus { get; private set; }
+        public static int SuppressGameMenuUntilFrame { get; private set; }
         private static CoopOverlayUI _activeInstance;
 
         private const int MaxVisibleRows = 7;
@@ -95,6 +96,7 @@ namespace CupheadRemoteCoop.UI
         private Font _activeFont;
         private Vector3 _lastMousePos;
         private float _grainAnimTimer;
+        private int _openedFrame;
 
         // Vintage Cuphead Main Menu palette
         private static readonly Color ColTitleCream = new Color(0.953f, 0.906f, 0.788f, 1f);
@@ -158,9 +160,15 @@ namespace CupheadRemoteCoop.UI
                 _scrollOffset = 0;
                 _wasSessionActive = _session.IsActive;
                 _lastMousePos = Input.mousePosition;
+                _openedFrame = Time.frameCount;
+                InputBridge.AbsorbMenuOpenInput();
                 ApplyFontToAllTexts();
                 RebuildEntries();
                 RefreshVisuals();
+            }
+            else
+            {
+                SuppressGameMenuUntilFrame = Time.frameCount + 2;
             }
         }
 
@@ -207,6 +215,12 @@ namespace CupheadRemoteCoop.UI
             if (_editingText)
             {
                 HandleTextEditInput();
+            }
+            else if (Time.frameCount <= _openedFrame + 1)
+            {
+                // Absorb opening keypress from Main Menu / F8 so item 0 is never auto-confirmed
+                InputBridge.SampleRawMenuNav(false);
+                _lastMousePos = Input.mousePosition;
             }
             else
             {
@@ -455,7 +469,7 @@ namespace CupheadRemoteCoop.UI
                     }
 
                     AddEntry("联机设置", "", false, delegate { NavigateTo(MenuPage.Settings); });
-                    AddEntry("断开联机", "", true, delegate
+                    AddEntry("断开联机", "返回主页", true, delegate
                     {
                         _session.Disconnect("已手动断开联机");
                         NavigateTo(MenuPage.Main);
